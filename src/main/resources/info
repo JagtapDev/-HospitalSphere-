@@ -1,0 +1,107 @@
+
+
+this is how service should be
+
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class PatientServiceImpl implements PatientService {
+
+    private final PatientRepository patientRepository;
+    private final ModelMapper modelMapper;
+
+    @Override
+    @Transactional
+    public PatientResponseDto createPatient(PatientRequestDto patientRequestDto){
+        Patient patient = modelMapper.map(patientRequestDto, Patient.class);
+        patientRepository.save(patient);
+        return modelMapper.map(patient, PatientResponseDto.class);
+    }
+
+    @Override
+    @Transactional
+    public PatientResponseDto updatePatient(Long id, PatientRequestDto patientRequestDto){
+        Patient patient = patientRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient Not Found By Id: " + id));
+        modelMapper.map(patientRequestDto,patient);
+        return modelMapper.map(patient, PatientResponseDto.class);
+    }
+
+    @Override
+    @Transactional
+    public void deletePatient(Long id){
+        Patient patient = patientRepository.findById(id)
+                        .orElseThrow(() -> new ResourceNotFoundException
+                                ("Patient Not Found By Id: " + id));
+        patientRepository.delete(patient);
+    }
+
+
+    @Override
+    @Transactional(readOnly = true)
+    public PatientResponseDto getPatientById(Long id){
+        Patient patient = patientRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException
+                ("Patient Not Found By Id: " + id));
+        return modelMapper.map(patient, PatientResponseDto.class);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PatientResponseDto> getAllPatients() {
+        List<Patient> patients = patientRepository.findAll();
+        return patients
+                .stream()
+                .map(patient ->  modelMapper.map(patient, PatientResponseDto.class))
+                .toList();
+    }
+
+}
+package com.backend_journey.hospitalsphere.controller;
+
+import com.backend_journey.hospitalsphere.dto.PatientRequestDto;
+import com.backend_journey.hospitalsphere.dto.PatientResponseDto;
+import com.backend_journey.hospitalsphere.service.PatientService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/patients")
+@RequiredArgsConstructor
+public class PatientController {
+
+    private final PatientService patientService;
+
+    @GetMapping
+    public ResponseEntity<List<PatientResponseDto>> getAllPatients(){
+        return ResponseEntity.ok(patientService.getAllPatients());
+    }
+
+    @GetMapping("{id}")
+    public ResponseEntity<PatientResponseDto> getPatientById(@PathVariable Long id){
+        return ResponseEntity.ok(patientService.getPatientById(id));
+    }
+
+    @PostMapping
+    public ResponseEntity<PatientResponseDto>
+    createPatient(@RequestBody PatientRequestDto patientRequestDto){
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(patientService.createPatient(patientRequestDto));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletePatient(@PathVariable Long id){
+        patientService.deletePatient(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<PatientResponseDto>
+    updatePatient(@PathVariable Long id, @RequestBody PatientRequestDto patientRequestDto){
+        return ResponseEntity.ok(patientService.updatePatient(id, patientRequestDto));
+    }
+}
